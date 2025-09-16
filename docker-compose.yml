@@ -1,0 +1,39 @@
+version: '3.8'
+services:
+  app:
+    build: .
+    image: densenet-benchmark:latest
+    container_name: densenet_app
+    environment:
+      - RESULTS_DIR=/app/results
+      - LOGS_DIR=/app/logs/tensorboard
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - ./results:/app/results
+      - ./logs/tensorboard:/app/logs/tensorboard
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python3.10", "-c", "import torch; import tensorboard"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      - tensorboard
+    command: ["python3.10", "src/benchmark.py"]
+
+  tensorboard:
+    image: tensorflow/tensorboard:latest
+    container_name: tensorboard_service
+    ports:
+      - "6006:6006"
+    volumes:
+      - ./logs/tensorboard:/logs
+    environment:
+      - TENSORBOARD_LOGDIR=/logs
+    command: ["tensorboard", "--logdir", "/logs", "--host", "0.0.0.0"]
